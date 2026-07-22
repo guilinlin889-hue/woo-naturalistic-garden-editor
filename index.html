@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>自然主义花园 · 植物配置 AI 编辑器</title>
+  <meta name="description" content="面向上海地区的自然主义花园植物配置编辑器：分层矩阵、季相平衡、智能推荐与方案导出。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <div class="mark">NG</div>
+        <div>
+          <h1>自然主义花园配置编辑器</h1>
+          <p>Naturalistic Planting AI Editor · 上海适生库 + 工作室植物库</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="btn ghost" id="btn-open-vault">植物库管理</button>
+        <button type="button" class="btn ghost" id="btn-schemes">我的方案</button>
+        <button type="button" class="btn ghost" id="btn-save-scheme">保存方案</button>
+        <button type="button" class="btn ghost" id="btn-print">打印方案</button>
+        <button type="button" class="btn ghost" id="btn-clear">清空方案</button>
+        <button type="button" class="btn ghost" id="btn-export-json">导出方案</button>
+        <button type="button" class="btn" id="btn-export-csv">导出 CSV</button>
+      </div>
+    </header>
+
+    <aside class="panel conditions">
+      <h2>场地条件</h2>
+      <label>日照
+        <select id="sun">
+          <option value="full">全日照</option>
+          <option value="partial" selected>半荫 / 疏林</option>
+          <option value="shade">林下荫地</option>
+        </select>
+      </label>
+      <label>水分
+        <select id="moisture">
+          <option value="dry">偏旱 / 排水好</option>
+          <option value="mesic" selected>中生（常规花园）</option>
+          <option value="wet">偏湿 / 雨水花园</option>
+        </select>
+      </label>
+      <label>风格偏向
+        <select id="style">
+          <option value="meadow" selected>草甸花境 Matrix</option>
+          <option value="woodland">林缘自然</option>
+          <option value="healing">芳香疗愈</option>
+          <option value="season">四季观花优先</option>
+        </select>
+      </label>
+      <label>面积档位
+        <select id="scale">
+          <option value="S">小型 &lt;200㎡</option>
+          <option value="M" selected>中型 200–800㎡</option>
+          <option value="L">大型 &gt;800㎡</option>
+        </select>
+      </label>
+      <label>参考总面积（㎡）
+        <input id="plant-area" type="number" min="1" step="1" value="350" />
+      </label>
+      <label>株行距模式
+        <select id="spacing-mode">
+          <option value="square" selected>方形（密度=1/冠幅²）</option>
+          <option value="triangular">三角形（密度=1/(冠幅²×0.866)）</option>
+        </select>
+      </label>
+      <p class="hint">数量表按「每个品种各自填写种植面积」统计，不再自动分摊层级。</p>
+
+      <h2>常绿 / 落叶比例</h2>
+      <p class="hint">按株数比重控制（乔灌宿根均计入）。拖动后看右侧实时对比。</p>
+      <label class="slider-label">常绿目标 <b id="evergreen-val">40%</b>
+        <input type="range" id="evergreen-ratio" min="10" max="80" value="40" step="5" />
+      </label>
+      <div class="ratio-dual">
+        <span class="eg">常绿 <b id="evergreen-label">40%</b></span>
+        <span class="de">落叶 <b id="deciduous-label">60%</b></span>
+      </div>
+      <div class="ratio-track" aria-hidden="true">
+        <i id="evergreen-bar" style="width:40%"></i>
+      </div>
+
+      <h2>花色比例</h2>
+      <p class="hint">目标配色权重（自动归一为 100%）。叶色/不显花计入「绿叶中性」。</p>
+      <div class="color-sliders" id="color-sliders">
+        <label class="slider-label tone-white">白 / 乳白 <b data-val="white">25%</b>
+          <input type="range" data-color="white" min="0" max="60" value="25" step="5" />
+        </label>
+        <label class="slider-label tone-pink">粉 / 红 / 玫红 <b data-val="pink">25%</b>
+          <input type="range" data-color="pink" min="0" max="60" value="25" step="5" />
+        </label>
+        <label class="slider-label tone-yellow">黄 / 橙 / 金 <b data-val="yellow">15%</b>
+          <input type="range" data-color="yellow" min="0" max="60" value="15" step="5" />
+        </label>
+        <label class="slider-label tone-purple">紫 / 蓝 / 蓝紫 <b data-val="purple">20%</b>
+          <input type="range" data-color="purple" min="0" max="60" value="20" step="5" />
+        </label>
+        <label class="slider-label tone-foliage">绿叶 / 不显花 <b data-val="foliage">15%</b>
+          <input type="range" data-color="foliage" min="0" max="60" value="15" step="5" />
+        </label>
+      </div>
+      <div class="color-legend" id="color-target-bar"></div>
+
+      <h2>专题偏好（生成优先）</h2>
+      <p class="hint">勾选后，AI 生成会优先选用带对应「特色应用」标签的植物。</p>
+      <div class="topic-traits" id="topic-traits"></div>
+
+      <h2>AI 配置助手</h2>
+      <textarea id="prompt" rows="4" placeholder="用自然语言描述，例如：半荫林缘，要春季海棠与夏季绣球，秋季要草的雾感……"></textarea>
+      <button type="button" class="btn primary block" id="btn-ai">按比例生成配置</button>
+      <button type="button" class="btn ghost block" id="btn-rebalance">按比例重配现有方案</button>
+      <button type="button" class="btn ghost block" id="btn-balance">一键季相补全</button>
+      <div class="ai-log" id="ai-log">准备就绪。先调常绿与花色比例，再生成。</div>
+    </aside>
+
+    <main class="canvas">
+      <div class="canvas-head">
+        <div>
+          <h2 id="scheme-title">未命名配置方案</h2>
+          <p id="scheme-sub">分层矩阵 · 可拖拽库中植物到各层，或让 AI 生成</p>
+        </div>
+        <input id="scheme-name" type="text" placeholder="方案名称，如：浦畔织径花境" />
+      </div>
+
+      <div class="layers" id="layers"></div>
+
+      <div class="scheme-bridge">
+        <p>配比方案定稿后，将上方选用的<strong>全部品种</strong>导入下方数量表，逐种填写冠幅、密度与种植面积。</p>
+        <a class="scheme-link" href="#qty-board" id="link-gen-qty">生成品种数量统计表 →</a>
+      </div>
+
+      <section class="analytics">
+        <div class="stat"><b id="stat-count">0</b><span>选用植物</span></div>
+        <div class="stat"><b id="stat-evergreen-pct">0%</b><span>实际常绿</span></div>
+        <div class="stat"><b id="stat-perennial">0</b><span>宿根/草种数</span></div>
+        <div class="stat"><b id="stat-total-qty">0</b><span>推算总株数</span></div>
+        <div class="stat"><b id="stat-total-cost">¥0</b><span>苗木估算造价</span></div>
+        <div class="chart-wrap">
+          <div class="chart-label">花期覆盖（春→冬）</div>
+          <div class="season-bars" id="season-bars"></div>
+        </div>
+      </section>
+
+      <section class="checklist-board" id="checklist-board">
+        <h3>结构 / 季相校核</h3>
+        <ul id="checklist-list"></ul>
+      </section>
+
+      <section class="qty-board" id="qty-board">
+        <div class="qty-head">
+          <div>
+            <h3>品种数量与造价表</h3>
+            <p class="hint">填写面积算株数；选择规格带出单价，金额 = 株数 × 单价。规格来自植物库报价。</p>
+          </div>
+          <div class="qty-actions">
+            <button type="button" class="btn tiny ghost" id="btn-qty-sync">从方案刷新品种</button>
+            <button type="button" class="btn tiny ghost" id="btn-qty-from-spread">按冠幅重算密度</button>
+            <button type="button" class="btn tiny ghost" id="btn-qty-split-area">参考面积均分到各品种</button>
+            <button type="button" class="btn tiny primary" id="btn-qty-apply">确认写入株数与造价</button>
+          </div>
+        </div>
+        <div class="qty-summary" id="qty-summary"></div>
+        <div class="qty-layer-stats" id="qty-layer-stats"></div>
+        <div class="qty-table-wrap">
+          <table class="qty-table" id="qty-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>层级</th>
+                <th>中文名</th>
+                <th>类别</th>
+                <th>冠幅 m</th>
+                <th>每㎡株数</th>
+                <th>种植面积 ㎡</th>
+                <th>推算株数</th>
+                <th>规格</th>
+                <th>单价</th>
+                <th>金额</th>
+              </tr>
+            </thead>
+            <tbody id="qty-tbody"></tbody>
+            <tfoot id="qty-tfoot"></tfoot>
+          </table>
+        </div>
+      </section>
+
+      <section class="ratio-board">
+        <div class="ratio-card">
+          <div class="chart-label">常绿 / 落叶 · 目标 vs 实际（按数量加权）</div>
+          <div class="compare-row">
+            <span>目标</span>
+            <div class="stack" id="habit-target"></div>
+          </div>
+          <div class="compare-row">
+            <span>实际</span>
+            <div class="stack" id="habit-actual"></div>
+          </div>
+        </div>
+        <div class="ratio-card">
+          <div class="chart-label">花色结构 · 目标 vs 实际（按数量加权）</div>
+          <div class="compare-row">
+            <span>目标</span>
+            <div class="stack" id="color-target"></div>
+          </div>
+          <div class="compare-row">
+            <span>实际</span>
+            <div class="stack" id="color-actual"></div>
+          </div>
+          <div class="mini-legend" id="color-legend-row"></div>
+        </div>
+      </section>
+
+      <section class="narrative">
+        <h3>配置说明（可编辑）</h3>
+        <textarea id="narrative" rows="6" placeholder="AI 生成后会在此写入设计说明，也可自行修改……"></textarea>
+      </section>
+
+      <p class="backup-tip">提示：植物库与方案保存在本机浏览器。重要数据请定期「导出库 JSON / 导出方案」，换电脑可再导入。</p>
+    </main>
+
+    <aside class="panel library">
+      <div class="lib-head">
+        <h2>植物库 <small id="lib-count"></small></h2>
+        <button type="button" class="btn tiny" id="btn-add-plant">＋ 新品种</button>
+      </div>
+      <input id="search" type="search" placeholder="搜索名称 / 花色 / 项目备注…" />
+      <div class="lib-scope">
+        <button type="button" class="chip on" data-scope="all">全部</button>
+        <button type="button" class="chip" data-scope="frequent">常用</button>
+        <button type="button" class="chip" data-scope="favorite">收藏</button>
+        <button type="button" class="chip" data-scope="custom">我的新增</button>
+        <button type="button" class="chip" data-scope="logged">有项目备注</button>
+      </div>
+      <div class="lib-filters">
+        <button type="button" class="chip on" data-cat="all">类别·全部</button>
+        <button type="button" class="chip" data-cat="乔木">乔木</button>
+        <button type="button" class="chip" data-cat="灌木">灌木</button>
+        <button type="button" class="chip" data-cat="宿根草本">宿根</button>
+        <button type="button" class="chip" data-cat="观赏草">草</button>
+        <button type="button" class="chip" data-cat="地被">地被</button>
+        <button type="button" class="chip" data-cat="藤本">藤本</button>
+        <button type="button" class="chip" data-cat="水湿生">水湿</button>
+      </div>
+      <div class="lib-traits" id="lib-traits">
+        <button type="button" class="chip on" data-trait="all">特色·全部</button>
+      </div>
+      <div class="lib-list" id="lib-list"></div>
+    </aside>
+  </div>
+
+  <dialog id="plant-dialog">
+    <form method="dialog" class="dialog-card plant-card">
+      <h3 id="dlg-title">植物</h3>
+      <p id="dlg-meta"></p>
+      <p id="dlg-note"></p>
+      <div id="dlg-specs" class="dlg-specs"></div>
+      <div id="dlg-logs" class="dlg-logs"></div>
+      <div class="dialog-actions">
+        <label>加入层级
+          <select id="dlg-layer"></select>
+        </label>
+        <label>数量/比重
+          <input id="dlg-qty" type="number" min="1" max="99" value="3" />
+        </label>
+      </div>
+      <div class="dialog-actions wrap-actions">
+        <button type="button" class="btn ghost" id="dlg-edit">编辑/备注</button>
+        <button type="button" class="btn ghost" id="dlg-fav">收藏</button>
+        <button type="submit" class="btn ghost" value="cancel">取消</button>
+        <button type="submit" class="btn primary" id="dlg-add" value="default">加入方案</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="vault-dialog">
+    <div class="dialog-card vault-card">
+      <div class="vault-top">
+        <div>
+          <h3>工作室植物库</h3>
+          <p class="hint" id="vault-stats">可添加常用种、新品种，并记录项目表现，供新项目随时调用。</p>
+        </div>
+        <button type="button" class="btn ghost" id="vault-close">关闭</button>
+      </div>
+      <div class="vault-toolbar">
+        <button type="button" class="btn tiny" id="vault-new">＋ 添加植物</button>
+        <button type="button" class="btn tiny ghost" id="vault-import-table">批量导入 CSV/Excel</button>
+        <button type="button" class="btn tiny ghost" id="vault-template">下载导入模板</button>
+        <button type="button" class="btn tiny ghost" id="vault-default-specs">套用默认规格档</button>
+        <button type="button" class="btn tiny ghost" id="vault-import">导入库 JSON</button>
+        <button type="button" class="btn tiny ghost" id="vault-export">导出库 JSON</button>
+        <input type="file" id="vault-file" accept="application/json,.json" hidden />
+        <input type="file" id="vault-table-file" accept=".csv,.txt,.xlsx,.xls,text/csv" hidden />
+      </div>
+      <div class="vault-layout">
+        <div class="vault-list" id="vault-list"></div>
+        <form class="vault-form" id="vault-form">
+          <h4 id="vault-form-title">新增 / 编辑植物</h4>
+          <input type="hidden" id="vf-id" />
+          <label>中文名 *<input id="vf-name" required placeholder="如：松果菊 ‘White Swan’" /></label>
+          <label>品种/商品名<input id="vf-cultivar" placeholder="可选，新优品种名" /></label>
+          <label>拉丁名<input id="vf-latin" placeholder="Echinacea purpurea" /></label>
+          <div class="vf-row">
+            <label>类别
+              <select id="vf-cat">
+                <option>乔木</option><option>灌木</option><option selected>宿根草本</option>
+                <option>观赏草</option><option>地被</option><option>藤本</option><option>水湿生</option>
+              </select>
+            </label>
+            <label>常绿/落叶
+              <select id="vf-habit">
+                <option>常绿</option><option selected>落叶</option>
+                <option>半常绿</option><option>落叶(宿根)</option><option>常绿宿根</option>
+              </select>
+            </label>
+          </div>
+          <div class="vf-row">
+            <label>生活型<input id="vf-life" placeholder="宿根草本 / 木本…" /></label>
+            <label>成型高度<input id="vf-h" placeholder="0.6-1m" /></label>
+          </div>
+          <div class="vf-row">
+            <label>成型冠幅 m<input id="vf-spread" type="number" min="0.08" step="0.05" placeholder="如：0.4" /></label>
+            <label>建议密度 株/㎡<input id="vf-density" type="number" min="0.01" step="0.1" placeholder="空则按冠幅推算" /></label>
+          </div>
+          <div class="vf-row">
+            <label>花期<input id="vf-flower" placeholder="6-9月" /></label>
+            <label>花色<input id="vf-color" placeholder="紫粉/白" /></label>
+          </div>
+          <label>推荐用途<input id="vf-use" placeholder="花境 / 林缘 / 疗愈花园" /></label>
+
+          <h4>规格与价格</h4>
+          <p class="hint" id="vf-specs-hint">宿根/草/地被等按<strong>花盆规格</strong>报价；乔木、灌木按<strong>高度规格</strong>报价。可添加多档。</p>
+          <div class="vf-specs-toolbar">
+            <button type="button" class="btn tiny" id="vf-spec-add">＋ 添加规格</button>
+            <button type="button" class="btn tiny ghost" id="vf-spec-presets">填入常用规格档</button>
+          </div>
+          <div class="vf-specs-wrap">
+            <table class="vf-specs-table" id="vf-specs-table">
+              <thead>
+                <tr>
+                  <th id="vf-spec-col">规格</th>
+                  <th>单价（元/株）</th>
+                  <th>备注</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="vf-specs-body"></tbody>
+            </table>
+          </div>
+          <datalist id="vf-spec-datalist"></datalist>
+
+          <h4>特色应用</h4>
+          <p class="hint">可多选。用于疗愈、可食、原生、生物友好等专题筛选；也可写补充说明。</p>
+          <div class="vf-traits" id="vf-traits"></div>
+          <label>特色应用备注<textarea id="vf-trait-note" rows="2" placeholder="如：强芳香、招蜂蝶、嫩叶可食、华东乡土种…"></textarea></label>
+
+          <label>基础备注<textarea id="vf-note" rows="2" placeholder="习性、上海应用要点…"></textarea></label>
+          <label>库备注（长期经验）<textarea id="vf-general" rows="2" placeholder="如：889屋顶表现耐热，注意排水…"></textarea></label>
+          <div class="vf-checks">
+            <label class="check"><input type="checkbox" id="vf-frequent" /> 标记为常用</label>
+            <label class="check"><input type="checkbox" id="vf-favorite" /> 收藏</label>
+          </div>
+
+          <h4>项目表现备注</h4>
+          <div class="vf-row">
+            <label>项目名<input id="vl-project" placeholder="如：889屋顶花园" /></label>
+            <label>年份<input id="vl-year" placeholder="2025" /></label>
+          </div>
+          <div class="vf-row">
+            <label>地点<input id="vl-place" placeholder="上海" /></label>
+            <label>评分
+              <select id="vl-rating">
+                <option value="5">5 很推荐</option>
+                <option value="4" selected>4 良好</option>
+                <option value="3">3 一般</option>
+                <option value="2">2 谨慎</option>
+                <option value="1">1 不建议</option>
+              </select>
+            </label>
+          </div>
+          <label>表现说明<textarea id="vl-performance" rows="3" placeholder="成活率、开花、病虫害、维护成本、与周边搭配效果…"></textarea></label>
+          <div class="dialog-actions">
+            <button type="button" class="btn ghost" id="vl-add-log">追加表现备注</button>
+            <button type="submit" class="btn primary">保存到植物库</button>
+          </div>
+          <div class="vault-log-list" id="vault-log-list"></div>
+          <div class="dialog-actions">
+            <button type="button" class="btn ghost danger" id="vf-delete">删除该自定义植物</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="schemes-dialog">
+    <div class="dialog-card schemes-card">
+      <div class="vault-top">
+        <div>
+          <h3>我的方案</h3>
+          <p class="hint">保存在本机浏览器。可随时加载继续编辑，建议同时导出 JSON 备份。</p>
+        </div>
+        <button type="button" class="btn ghost" id="schemes-close">关闭</button>
+      </div>
+      <div class="schemes-list" id="schemes-list"></div>
+    </div>
+  </dialog>
+
+  <dialog id="import-dialog">
+    <div class="dialog-card import-card">
+      <div class="vault-top">
+        <div>
+          <h3>批量导入预览</h3>
+          <p class="hint" id="import-hint">将自动识别类别；可勾选是否套用默认规格档（如宿根 1加仑/3加仑）。</p>
+        </div>
+        <button type="button" class="btn ghost" id="import-close">关闭</button>
+      </div>
+      <div class="import-options">
+        <label class="check"><input type="checkbox" id="import-skip-existing" /> 跳过库中已有植物</label>
+        <label class="check"><input type="checkbox" id="import-apply-default" checked /> 无规格时套用默认档</label>
+      </div>
+      <div class="import-summary" id="import-summary"></div>
+      <div class="import-table-wrap">
+        <table class="import-table">
+          <thead>
+            <tr>
+              <th>中文名</th>
+              <th>识别类别</th>
+              <th>习性</th>
+              <th>规格档数</th>
+              <th>操作预览</th>
+            </tr>
+          </thead>
+          <tbody id="import-tbody"></tbody>
+        </table>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn ghost" id="import-cancel">取消</button>
+        <button type="button" class="btn primary" id="import-confirm">确认导入</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="default-specs-dialog">
+    <div class="dialog-card schemes-card">
+      <div class="vault-top">
+        <div>
+          <h3>套用默认规格档</h3>
+          <p class="hint">按类别写入常用规格骨架（可稍后补单价）。宿根/草默认 1加仑、3加仑；乔灌为高度档。</p>
+        </div>
+        <button type="button" class="btn ghost" id="default-specs-close">关闭</button>
+      </div>
+      <div class="vf-traits" id="default-specs-cats"></div>
+      <label>写入方式
+        <select id="default-specs-mode">
+          <option value="emptyOnly" selected>仅无规格的植物</option>
+          <option value="merge">合并补全缺失规格</option>
+          <option value="replace">覆盖已有规格</option>
+        </select>
+      </label>
+      <div class="dialog-actions">
+        <button type="button" class="btn ghost" id="default-specs-cancel">取消</button>
+        <button type="button" class="btn primary" id="default-specs-apply">套用</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="js/library.js"></script>
+  <script src="js/import.js"></script>
+  <script src="js/schemes.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
