@@ -394,7 +394,11 @@ const PlantVault = (() => {
 
   function save(data) {
     data.updatedAt = new Date().toISOString();
-    localStorage.setItem(KEY, JSON.stringify(data));
+    try {
+      localStorage.setItem(KEY, JSON.stringify(data));
+    } catch {
+      throw new Error("植物库保存失败（浏览器存储空间不足，请改用外链或清除部分图片）");
+    }
     return data;
   }
 
