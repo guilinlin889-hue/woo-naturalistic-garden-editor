@@ -173,6 +173,7 @@
               <tr>
                 <th>#</th>
                 <th>层级</th>
+                <th>图片</th>
                 <th>中文名</th>
                 <th>类别</th>
                 <th>冠幅 m</th>
@@ -332,6 +333,21 @@
             <label>花色<input id="vf-color" placeholder="紫粉/白" /></label>
           </div>
           <label>推荐用途<input id="vf-use" placeholder="花境 / 林缘 / 疗愈花园" /></label>
+
+          <h4>主图</h4>
+          <p class="hint">本地图会压缩后保存在本机浏览器；换电脑请导出库 JSON，或改用外链。</p>
+          <div class="vf-image-block">
+            <div class="vf-image-preview" id="vf-image-preview" aria-label="主图预览">
+              <span class="vf-image-placeholder">暂无图片</span>
+            </div>
+            <div class="vf-image-controls">
+              <label class="btn tiny ghost">选择图片
+                <input type="file" id="vf-image-file" accept="image/*" hidden />
+              </label>
+              <button type="button" class="btn tiny ghost" id="vf-image-clear">清除图片</button>
+              <label>图片网址<input id="vf-image-url" type="text" inputmode="url" placeholder="https://…" /></label>
+            </div>
+          </div>
 
           <h4>规格与价格</h4>
           <p class="hint" id="vf-specs-hint">宿根/草/地被等按<strong>花盆规格</strong>报价；乔木、灌木按<strong>高度规格</strong>报价。可添加多档。</p>

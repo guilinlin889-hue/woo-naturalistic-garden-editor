@@ -101,10 +101,13 @@
       ].join("");
       return `
       <button type="button" class="lib-item" draggable="true" data-name="${escapeAttr(p.name)}">
-        <strong>${escapeHtml(p.name)}${p.cultivar ? ` <em style="font-weight:400;color:var(--mute)">${escapeHtml(p.cultivar)}</em>` : ""}</strong>
-        <em>${escapeHtml(p.latin || "")}</em>
-        <div class="meta">${escapeHtml(p.cat)} · ${escapeHtml(p.habit)} · ${escapeHtml(p.h)} · ${escapeHtml(p.flower)} · ${escapeHtml(p.color)}</div>
-        <div class="badges">${badges}</div>
+        ${plantThumbHTML(p.imageUrl)}
+        <span class="lib-item-body">
+          <strong>${escapeHtml(p.name)}${p.cultivar ? ` <em style="font-weight:400;color:var(--mute)">${escapeHtml(p.cultivar)}</em>` : ""}</strong>
+          <em>${escapeHtml(p.latin || "")}</em>
+          <div class="meta">${escapeHtml(p.cat)} · ${escapeHtml(p.habit)} · ${escapeHtml(p.h)} · ${escapeHtml(p.flower)} · ${escapeHtml(p.color)}</div>
+          <div class="badges">${badges}</div>
+        </span>
       </button>`;
     }).join("") || `<div class="layer-empty">无匹配植物。可点「新品种」添加，或在植物库勾选特色应用。</div>`;
 
@@ -386,7 +389,7 @@
     const tbody = $("#qty-tbody");
     const tfoot = $("#qty-tfoot");
     if (!p.rows.length) {
-      tbody.innerHTML = `<tr><td colspan="11" class="qty-empty">配比方案中还没有植物。<br/>请先在上方分层中选用品种，再点「生成品种数量统计表」。</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="12" class="qty-empty">配比方案中还没有植物。<br/>请先在上方分层中选用品种，再点「生成品种数量统计表」。</td></tr>`;
       tfoot.innerHTML = "";
       return;
     }
@@ -394,10 +397,15 @@
       const specOpts = (r.specs || []).map((s) =>
         `<option value="${escapeAttr(s.id)}" ${s.id === r.selectedSpecId ? "selected" : ""}>${escapeHtml(s.size)}${s.price != null ? ` · ¥${s.price}` : ""}</option>`
       ).join("");
+      const imgUrl = PlantVault.normalizeImageUrl(findPlant(r.name)?.imageUrl);
+      const imgCell = imgUrl
+        ? `<td class="qty-img">${plantThumbHTML(imgUrl, "qty-thumb")}</td>`
+        : `<td class="qty-img">—</td>`;
       return `
       <tr data-layer="${r.layerId}" data-idx="${r.idx}" id="qty-row-${r.layerId}-${r.idx}">
         <td class="num">${r.no}</td>
         <td>${escapeHtml(r.layerTitle.replace(/^[①②③④⑤]\s*/, ""))}</td>
+        ${imgCell}
         <td><b>${escapeHtml(r.name)}</b></td>
         <td>${escapeHtml(r.cat)}</td>
         <td><input type="number" min="0.08" step="0.05" data-field="spread" value="${r.spread}" title="成型冠幅（m）" /></td>
@@ -416,7 +424,7 @@
     }).join("");
     tfoot.innerHTML = `
       <tr>
-        <td colspan="7">合计（${p.speciesCount} 个品种）</td>
+        <td colspan="8">合计（${p.speciesCount} 个品种）</td>
         <td class="num"><b>${p.totalCount}</b></td>
         <td colspan="2"></td>
         <td class="cost-cell num"><b>¥${p.totalCost || 0}</b></td>
@@ -667,7 +675,8 @@
         qty: addQty,
         mix: addQty,
         spread,
-        density: p.density != null && p.density !== "" ? Number(p.density) : undefined
+        density: p.density != null && p.density !== "" ? Number(p.density) : undefined,
+        imageUrl: PlantVault.normalizeImageUrl(p.imageUrl) || undefined
       };
       if (row.density == null) delete row.density;
       list.push(row);
@@ -813,17 +822,24 @@
     download(JSON.stringify(payload, null, 2), `${payload.title}.json`, "application/json");
   }
 
+  function csvImageCell(url) {
+    const u = PlantVault.normalizeImageUrl(url);
+    if (!u) return "";
+    if (u.startsWith("data:")) return `(embedded ${Math.round(u.length / 1024)}KB)`;
+    return u;
+  }
+
   function exportCSV() {
     const plan = getQtyPlan();
     const byKey = new Map(plan.rows.map((r) => [`${r.layerId}:${r.idx}`, r]));
-    const rows = [["序号", "层级", "中文名", "拉丁名", "类别", "常绿落叶", "高度", "冠幅m", "每㎡株数", "种植面积㎡", "推算株数", "规格", "单价", "金额", "花期", "花色", "备注"]];
+    const rows = [["序号", "层级", "图片", "中文名", "拉丁名", "类别", "常绿落叶", "高度", "冠幅m", "每㎡株数", "种植面积㎡", "推算株数", "规格", "单价", "金额", "花期", "花色", "备注"]];
     let no = 0;
     GardenAI.LAYERS.forEach((layer) => {
       (state.scheme.layers[layer.id] || []).forEach((p, idx) => {
         no += 1;
         const q = byKey.get(`${layer.id}:${idx}`) || {};
         rows.push([
-          no, layer.title, p.name, p.latin, p.cat, p.habit, p.h,
+          no, layer.title, csvImageCell(findPlant(p.name)?.imageUrl || p.imageUrl), p.name, p.latin, p.cat, p.habit, p.h,
           q.spread ?? p.spread ?? "",
           q.density ?? p.density ?? "",
           q.area ?? p.area ?? "",
@@ -835,7 +851,7 @@
         ]);
       });
     });
-    rows.push(["", "", "合计", "", "", "", "", "", "", plan.totalAssignedArea, plan.totalCount, "", "", plan.totalCost, "", "", ""]);
+    rows.push(["", "", "", "合计", "", "", "", "", "", "", plan.totalAssignedArea, plan.totalCount, "", "", plan.totalCost, "", "", ""]);
     const csv = rows.map((r) => r.map(csvEscape).join(",")).join("\n");
     const title = $("#scheme-name").value || "自然主义花园配置";
     download("\uFEFF" + csv, `${title}_品种数量造价表.csv`, "text/csv");
@@ -855,6 +871,12 @@
     a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  function plantThumbHTML(url, className = "plant-thumb") {
+    const u = PlantVault.normalizeImageUrl(url);
+    if (!u) return `<span class="${className} is-empty" aria-hidden="true"></span>`;
+    return `<img class="${className}" src="${escapeAttr(u)}" alt="" loading="lazy" />`;
   }
 
   function escapeHtml(s) {
@@ -881,8 +903,11 @@
     });
     list.innerHTML = prioritized.map((p) => `
       <button type="button" class="vault-item ${p.name === activeName ? "on" : ""}" data-name="${escapeAttr(p.name)}">
-        <strong>${escapeHtml(p.name)}</strong>
-        <div class="meta">${escapeHtml(p.cat)} · ${p.source === "custom" ? "自定义" : "基础库"} · 备注${(p.projectLogs || []).length} · ${p.frequent ? "常用" : "普通"}${(p.specs || []).length ? ` · ${PlantVault.priceRangeText(p.specs) || "有报价"}` : ""}${(p.traits || []).length ? ` · ${PlantVault.traitLabels(p.traits).slice(0, 2).join("/")}` : ""}</div>
+        ${plantThumbHTML(p.imageUrl)}
+        <span class="vault-item-body">
+          <strong>${escapeHtml(p.name)}</strong>
+          <div class="meta">${escapeHtml(p.cat)} · ${p.source === "custom" ? "自定义" : "基础库"} · 备注${(p.projectLogs || []).length} · ${p.frequent ? "常用" : "普通"}${(p.specs || []).length ? ` · ${PlantVault.priceRangeText(p.specs) || "有报价"}` : ""}${(p.traits || []).length ? ` · ${PlantVault.traitLabels(p.traits).slice(0, 2).join("/")}` : ""}</div>
+        </span>
       </button>
     `).join("");
     list.querySelectorAll(".vault-item").forEach((el) => {
@@ -979,6 +1004,67 @@
     renderSpecsEditor(merged);
   }
 
+  function compressImageFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type.startsWith("image/")) {
+        reject(new Error("请选择图片文件"));
+        return;
+      }
+      const img = new Image();
+      const objUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objUrl);
+        const max = 400;
+        let { width: w, height: h } = img;
+        const scale = Math.min(1, max / Math.max(w, h));
+        w = Math.max(1, Math.round(w * scale));
+        h = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+        const approxBytes = Math.ceil((dataUrl.length - "data:image/jpeg;base64,".length) * 0.75);
+        if (approxBytes > 200 * 1024) {
+          reject(new Error("压缩后仍超过 200KB，请换更小的图或改用外链"));
+          return;
+        }
+        resolve(dataUrl);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        reject(new Error("无法读取图片"));
+      };
+      img.src = objUrl;
+    });
+  }
+
+  function setVaultImagePreview(url) {
+    const box = $("#vf-image-preview");
+    const normalized = PlantVault.normalizeImageUrl(url);
+    $("#vf-image-url").value = normalized.startsWith("data:") ? "" : normalized;
+    box.dataset.url = normalized;
+    if (!normalized) {
+      box.innerHTML = `<span class="vf-image-placeholder">暂无图片</span>`;
+      return;
+    }
+    box.innerHTML = `<img src="${escapeAttr(normalized)}" alt="" />`;
+  }
+
+  function readVaultImageUrl() {
+    const fromPreview = $("#vf-image-preview")?.dataset?.url || "";
+    const typed = PlantVault.normalizeImageUrl($("#vf-image-url")?.value || "");
+    // Prefer typed http(s) if user edited URL; else preview (may be data URL)
+    if (typed) return typed;
+    return PlantVault.normalizeImageUrl(fromPreview);
+  }
+
+  function previewVaultImageFromUrlField() {
+    const typed = PlantVault.normalizeImageUrl($("#vf-image-url")?.value || "");
+    if (typed) setVaultImagePreview(typed);
+  }
+
   function resetVaultForm() {
     state.editingName = null;
     $("#vault-form-title").textContent = "新增植物 / 新优品种";
@@ -1009,6 +1095,8 @@
     $("#vl-performance").value = "";
     $("#vault-log-list").innerHTML = "";
     $("#vf-delete").style.display = "none";
+    if ($("#vf-image-file")) $("#vf-image-file").value = "";
+    setVaultImagePreview("");
   }
 
   function fillVaultForm(name) {
@@ -1030,6 +1118,8 @@
     $("#vf-flower").value = p.flower || "";
     $("#vf-color").value = p.color || "";
     $("#vf-use").value = p.use || "";
+    if ($("#vf-image-file")) $("#vf-image-file").value = "";
+    setVaultImagePreview(p.imageUrl || "");
     // strip appended vault note for editing base note field on custom; for base keep original from basePlants
     const base = state.basePlants.find((x) => x.name === name);
     $("#vf-note").value = p.source === "custom" ? (state.vault.customs[name]?.note || "") : (base?.note || "");
@@ -1101,6 +1191,7 @@
         flower: $("#vf-flower").value.trim(),
         color: $("#vf-color").value.trim(),
         use: $("#vf-use").value.trim(),
+        imageUrl: readVaultImageUrl(),
         note: $("#vf-note").value.trim(),
         traits: readSelectedTraits(),
         traitNote: $("#vf-trait-note").value.trim(),
@@ -1120,7 +1211,8 @@
       generalNote: $("#vf-general").value.trim(),
       traits: readSelectedTraits(),
       traitNote: $("#vf-trait-note").value.trim(),
-      specs: readSpecsFromEditor()
+      specs: readSpecsFromEditor(),
+      imageUrl: readVaultImageUrl()
     };
     if ($("#vf-spread").value !== "") ovPatch.spread = Number($("#vf-spread").value);
     else ovPatch.spread = "";
@@ -1133,6 +1225,9 @@
     renderLibrary();
     fillVaultForm(name);
     log(`植物库已更新：${name}`);
+    if (PlantVault.estimateVaultBytes(state.vault) > 4_500_000) {
+      log("植物库体积较大，建议部分图片改用外链或清除。");
+    }
   }
 
   function addLogFromForm() {
@@ -1238,6 +1333,25 @@
       renderVaultList(null);
     });
     $("#vault-form").addEventListener("submit", saveVaultForm);
+    $("#vf-image-file").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      try {
+        const dataUrl = await compressImageFile(file);
+        setVaultImagePreview(dataUrl);
+      } catch (err) {
+        const msg = err?.message || "图片处理失败";
+        log(msg);
+        alert(msg);
+      }
+    });
+    $("#vf-image-url").addEventListener("change", previewVaultImageFromUrlField);
+    $("#vf-image-url").addEventListener("blur", previewVaultImageFromUrlField);
+    $("#vf-image-clear").addEventListener("click", () => {
+      if ($("#vf-image-file")) $("#vf-image-file").value = "";
+      setVaultImagePreview("");
+    });
     $("#vf-spec-add").addEventListener("click", () => addSpecRow());
     $("#vf-spec-presets").addEventListener("click", fillSpecPresets);
     $("#vf-cat").addEventListener("change", () => {
