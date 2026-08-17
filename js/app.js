@@ -675,7 +675,8 @@
         qty: addQty,
         mix: addQty,
         spread,
-        density: p.density != null && p.density !== "" ? Number(p.density) : undefined
+        density: p.density != null && p.density !== "" ? Number(p.density) : undefined,
+        imageUrl: PlantVault.normalizeImageUrl(p.imageUrl) || undefined
       };
       if (row.density == null) delete row.density;
       list.push(row);
@@ -821,17 +822,24 @@
     download(JSON.stringify(payload, null, 2), `${payload.title}.json`, "application/json");
   }
 
+  function csvImageCell(url) {
+    const u = PlantVault.normalizeImageUrl(url);
+    if (!u) return "";
+    if (u.startsWith("data:")) return `(embedded ${Math.round(u.length / 1024)}KB)`;
+    return u;
+  }
+
   function exportCSV() {
     const plan = getQtyPlan();
     const byKey = new Map(plan.rows.map((r) => [`${r.layerId}:${r.idx}`, r]));
-    const rows = [["序号", "层级", "中文名", "拉丁名", "类别", "常绿落叶", "高度", "冠幅m", "每㎡株数", "种植面积㎡", "推算株数", "规格", "单价", "金额", "花期", "花色", "备注"]];
+    const rows = [["序号", "层级", "图片", "中文名", "拉丁名", "类别", "常绿落叶", "高度", "冠幅m", "每㎡株数", "种植面积㎡", "推算株数", "规格", "单价", "金额", "花期", "花色", "备注"]];
     let no = 0;
     GardenAI.LAYERS.forEach((layer) => {
       (state.scheme.layers[layer.id] || []).forEach((p, idx) => {
         no += 1;
         const q = byKey.get(`${layer.id}:${idx}`) || {};
         rows.push([
-          no, layer.title, p.name, p.latin, p.cat, p.habit, p.h,
+          no, layer.title, csvImageCell(findPlant(p.name)?.imageUrl || p.imageUrl), p.name, p.latin, p.cat, p.habit, p.h,
           q.spread ?? p.spread ?? "",
           q.density ?? p.density ?? "",
           q.area ?? p.area ?? "",
@@ -843,7 +851,7 @@
         ]);
       });
     });
-    rows.push(["", "", "合计", "", "", "", "", "", "", plan.totalAssignedArea, plan.totalCount, "", "", plan.totalCost, "", "", ""]);
+    rows.push(["", "", "", "合计", "", "", "", "", "", "", plan.totalAssignedArea, plan.totalCount, "", "", plan.totalCost, "", "", ""]);
     const csv = rows.map((r) => r.map(csvEscape).join(",")).join("\n");
     const title = $("#scheme-name").value || "自然主义花园配置";
     download("\uFEFF" + csv, `${title}_品种数量造价表.csv`, "text/csv");
