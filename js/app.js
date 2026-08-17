@@ -979,6 +979,67 @@
     renderSpecsEditor(merged);
   }
 
+  function compressImageFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type.startsWith("image/")) {
+        reject(new Error("请选择图片文件"));
+        return;
+      }
+      const img = new Image();
+      const objUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objUrl);
+        const max = 400;
+        let { width: w, height: h } = img;
+        const scale = Math.min(1, max / Math.max(w, h));
+        w = Math.max(1, Math.round(w * scale));
+        h = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+        const approxBytes = Math.ceil((dataUrl.length - "data:image/jpeg;base64,".length) * 0.75);
+        if (approxBytes > 200 * 1024) {
+          reject(new Error("压缩后仍超过 200KB，请换更小的图或改用外链"));
+          return;
+        }
+        resolve(dataUrl);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        reject(new Error("无法读取图片"));
+      };
+      img.src = objUrl;
+    });
+  }
+
+  function setVaultImagePreview(url) {
+    const box = $("#vf-image-preview");
+    const normalized = PlantVault.normalizeImageUrl(url);
+    $("#vf-image-url").value = normalized.startsWith("data:") ? "" : normalized;
+    box.dataset.url = normalized;
+    if (!normalized) {
+      box.innerHTML = `<span class="vf-image-placeholder">暂无图片</span>`;
+      return;
+    }
+    box.innerHTML = `<img src="${escapeAttr(normalized)}" alt="" />`;
+  }
+
+  function readVaultImageUrl() {
+    const fromPreview = $("#vf-image-preview")?.dataset?.url || "";
+    const typed = PlantVault.normalizeImageUrl($("#vf-image-url")?.value || "");
+    // Prefer typed http(s) if user edited URL; else preview (may be data URL)
+    if (typed) return typed;
+    return PlantVault.normalizeImageUrl(fromPreview);
+  }
+
+  function previewVaultImageFromUrlField() {
+    const typed = PlantVault.normalizeImageUrl($("#vf-image-url")?.value || "");
+    if (typed) setVaultImagePreview(typed);
+  }
+
   function resetVaultForm() {
     state.editingName = null;
     $("#vault-form-title").textContent = "新增植物 / 新优品种";
@@ -1009,6 +1070,8 @@
     $("#vl-performance").value = "";
     $("#vault-log-list").innerHTML = "";
     $("#vf-delete").style.display = "none";
+    if ($("#vf-image-file")) $("#vf-image-file").value = "";
+    setVaultImagePreview("");
   }
 
   function fillVaultForm(name) {
@@ -1030,6 +1093,8 @@
     $("#vf-flower").value = p.flower || "";
     $("#vf-color").value = p.color || "";
     $("#vf-use").value = p.use || "";
+    if ($("#vf-image-file")) $("#vf-image-file").value = "";
+    setVaultImagePreview(p.imageUrl || "");
     // strip appended vault note for editing base note field on custom; for base keep original from basePlants
     const base = state.basePlants.find((x) => x.name === name);
     $("#vf-note").value = p.source === "custom" ? (state.vault.customs[name]?.note || "") : (base?.note || "");
@@ -1101,6 +1166,7 @@
         flower: $("#vf-flower").value.trim(),
         color: $("#vf-color").value.trim(),
         use: $("#vf-use").value.trim(),
+        imageUrl: readVaultImageUrl(),
         note: $("#vf-note").value.trim(),
         traits: readSelectedTraits(),
         traitNote: $("#vf-trait-note").value.trim(),
@@ -1120,7 +1186,8 @@
       generalNote: $("#vf-general").value.trim(),
       traits: readSelectedTraits(),
       traitNote: $("#vf-trait-note").value.trim(),
-      specs: readSpecsFromEditor()
+      specs: readSpecsFromEditor(),
+      imageUrl: readVaultImageUrl()
     };
     if ($("#vf-spread").value !== "") ovPatch.spread = Number($("#vf-spread").value);
     else ovPatch.spread = "";
@@ -1133,6 +1200,9 @@
     renderLibrary();
     fillVaultForm(name);
     log(`植物库已更新：${name}`);
+    if (PlantVault.estimateVaultBytes(state.vault) > 4_500_000) {
+      log("植物库体积较大，建议部分图片改用外链或清除。");
+    }
   }
 
   function addLogFromForm() {
@@ -1238,6 +1308,25 @@
       renderVaultList(null);
     });
     $("#vault-form").addEventListener("submit", saveVaultForm);
+    $("#vf-image-file").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      try {
+        const dataUrl = await compressImageFile(file);
+        setVaultImagePreview(dataUrl);
+      } catch (err) {
+        const msg = err?.message || "图片处理失败";
+        log(msg);
+        alert(msg);
+      }
+    });
+    $("#vf-image-url").addEventListener("change", previewVaultImageFromUrlField);
+    $("#vf-image-url").addEventListener("blur", previewVaultImageFromUrlField);
+    $("#vf-image-clear").addEventListener("click", () => {
+      if ($("#vf-image-file")) $("#vf-image-file").value = "";
+      setVaultImagePreview("");
+    });
     $("#vf-spec-add").addEventListener("click", () => addSpecRow());
     $("#vf-spec-presets").addEventListener("click", fillSpecPresets);
     $("#vf-cat").addEventListener("change", () => {
