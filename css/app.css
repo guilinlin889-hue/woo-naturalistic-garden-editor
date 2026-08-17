@@ -387,6 +387,16 @@ textarea { resize: vertical; line-height: 1.55; }
 .printing .plant-thumb,
 .printing .qty-thumb {
   display: inline-block;
+  visibility: visible;
+}
+.printing .qty-thumb {
+  width: 32px;
+  height: 32px;
+}
+.qty-table td.qty-img {
+  width: 3rem;
+  text-align: center;
+  white-space: nowrap;
 }
 .vf-checks { display: flex; gap: 1rem; margin: 0.4rem 0 0.8rem; }
 .check { display: flex; align-items: center; gap: 0.35rem; color: var(--ink); font-size: 0.82rem; }
@@ -879,6 +889,15 @@ textarea { resize: vertical; line-height: 1.55; }
   .plant-thumb,
   .qty-thumb {
     display: inline-block;
+    visibility: visible;
+  }
+  .qty-thumb {
+    width: 32px;
+    height: 32px;
+  }
+  .qty-table td.qty-img {
+    width: 2.4rem;
+    padding: 0.2rem;
   }
 }
 

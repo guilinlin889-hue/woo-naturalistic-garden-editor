@@ -389,7 +389,7 @@
     const tbody = $("#qty-tbody");
     const tfoot = $("#qty-tfoot");
     if (!p.rows.length) {
-      tbody.innerHTML = `<tr><td colspan="11" class="qty-empty">配比方案中还没有植物。<br/>请先在上方分层中选用品种，再点「生成品种数量统计表」。</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="12" class="qty-empty">配比方案中还没有植物。<br/>请先在上方分层中选用品种，再点「生成品种数量统计表」。</td></tr>`;
       tfoot.innerHTML = "";
       return;
     }
@@ -397,10 +397,15 @@
       const specOpts = (r.specs || []).map((s) =>
         `<option value="${escapeAttr(s.id)}" ${s.id === r.selectedSpecId ? "selected" : ""}>${escapeHtml(s.size)}${s.price != null ? ` · ¥${s.price}` : ""}</option>`
       ).join("");
+      const imgUrl = PlantVault.normalizeImageUrl(findPlant(r.name)?.imageUrl);
+      const imgCell = imgUrl
+        ? `<td class="qty-img">${plantThumbHTML(imgUrl, "qty-thumb")}</td>`
+        : `<td class="qty-img">—</td>`;
       return `
       <tr data-layer="${r.layerId}" data-idx="${r.idx}" id="qty-row-${r.layerId}-${r.idx}">
         <td class="num">${r.no}</td>
         <td>${escapeHtml(r.layerTitle.replace(/^[①②③④⑤]\s*/, ""))}</td>
+        ${imgCell}
         <td><b>${escapeHtml(r.name)}</b></td>
         <td>${escapeHtml(r.cat)}</td>
         <td><input type="number" min="0.08" step="0.05" data-field="spread" value="${r.spread}" title="成型冠幅（m）" /></td>
@@ -419,7 +424,7 @@
     }).join("");
     tfoot.innerHTML = `
       <tr>
-        <td colspan="7">合计（${p.speciesCount} 个品种）</td>
+        <td colspan="8">合计（${p.speciesCount} 个品种）</td>
         <td class="num"><b>${p.totalCount}</b></td>
         <td colspan="2"></td>
         <td class="cost-cell num"><b>¥${p.totalCost || 0}</b></td>
