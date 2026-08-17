@@ -294,6 +294,9 @@ textarea { resize: vertical; line-height: 1.55; }
 .wrap-actions { flex-wrap: wrap; }
 .vault-item {
   width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
   text-align: left;
   border: 0;
   border-bottom: 1px solid var(--line);
@@ -303,6 +306,7 @@ textarea { resize: vertical; line-height: 1.55; }
   font: inherit;
 }
 .vault-item:hover, .vault-item.on { background: var(--accent-soft); }
+.vault-item-body { flex: 1 1 auto; min-width: 0; }
 .vault-item strong { display: block; font-size: 0.88rem; }
 .vault-item .meta { color: var(--mute); font-size: 0.72rem; margin-top: 0.2rem; }
 .vault-form h4 {
@@ -981,6 +985,9 @@ textarea { resize: vertical; line-height: 1.55; }
   scrollbar-gutter: stable;
 }
 .lib-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
   text-align: left;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -990,6 +997,7 @@ textarea { resize: vertical; line-height: 1.55; }
   transition: border-color 0.2s, transform 0.2s;
 }
 .lib-item:hover { border-color: var(--leaf-2); transform: translateY(-1px); }
+.lib-item-body { flex: 1 1 auto; min-width: 0; }
 .lib-item strong { display: block; font-size: 0.88rem; }
 .lib-item em { color: var(--mute); font-style: normal; font-size: 0.72rem; }
 .lib-item .meta { margin-top: 0.25rem; color: var(--mute); font-size: 0.72rem; }

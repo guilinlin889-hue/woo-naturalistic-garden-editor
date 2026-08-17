@@ -101,10 +101,13 @@
       ].join("");
       return `
       <button type="button" class="lib-item" draggable="true" data-name="${escapeAttr(p.name)}">
-        <strong>${escapeHtml(p.name)}${p.cultivar ? ` <em style="font-weight:400;color:var(--mute)">${escapeHtml(p.cultivar)}</em>` : ""}</strong>
-        <em>${escapeHtml(p.latin || "")}</em>
-        <div class="meta">${escapeHtml(p.cat)} · ${escapeHtml(p.habit)} · ${escapeHtml(p.h)} · ${escapeHtml(p.flower)} · ${escapeHtml(p.color)}</div>
-        <div class="badges">${badges}</div>
+        ${plantThumbHTML(p.imageUrl)}
+        <span class="lib-item-body">
+          <strong>${escapeHtml(p.name)}${p.cultivar ? ` <em style="font-weight:400;color:var(--mute)">${escapeHtml(p.cultivar)}</em>` : ""}</strong>
+          <em>${escapeHtml(p.latin || "")}</em>
+          <div class="meta">${escapeHtml(p.cat)} · ${escapeHtml(p.habit)} · ${escapeHtml(p.h)} · ${escapeHtml(p.flower)} · ${escapeHtml(p.color)}</div>
+          <div class="badges">${badges}</div>
+        </span>
       </button>`;
     }).join("") || `<div class="layer-empty">无匹配植物。可点「新品种」添加，或在植物库勾选特色应用。</div>`;
 
@@ -857,6 +860,12 @@
     URL.revokeObjectURL(url);
   }
 
+  function plantThumbHTML(url, className = "plant-thumb") {
+    const u = PlantVault.normalizeImageUrl(url);
+    if (!u) return `<span class="${className} is-empty" aria-hidden="true"></span>`;
+    return `<img class="${className}" src="${escapeAttr(u)}" alt="" loading="lazy" />`;
+  }
+
   function escapeHtml(s) {
     return String(s ?? "").replace(/[&<>"']/g, (c) => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -881,8 +890,11 @@
     });
     list.innerHTML = prioritized.map((p) => `
       <button type="button" class="vault-item ${p.name === activeName ? "on" : ""}" data-name="${escapeAttr(p.name)}">
-        <strong>${escapeHtml(p.name)}</strong>
-        <div class="meta">${escapeHtml(p.cat)} · ${p.source === "custom" ? "自定义" : "基础库"} · 备注${(p.projectLogs || []).length} · ${p.frequent ? "常用" : "普通"}${(p.specs || []).length ? ` · ${PlantVault.priceRangeText(p.specs) || "有报价"}` : ""}${(p.traits || []).length ? ` · ${PlantVault.traitLabels(p.traits).slice(0, 2).join("/")}` : ""}</div>
+        ${plantThumbHTML(p.imageUrl)}
+        <span class="vault-item-body">
+          <strong>${escapeHtml(p.name)}</strong>
+          <div class="meta">${escapeHtml(p.cat)} · ${p.source === "custom" ? "自定义" : "基础库"} · 备注${(p.projectLogs || []).length} · ${p.frequent ? "常用" : "普通"}${(p.specs || []).length ? ` · ${PlantVault.priceRangeText(p.specs) || "有报价"}` : ""}${(p.traits || []).length ? ` · ${PlantVault.traitLabels(p.traits).slice(0, 2).join("/")}` : ""}</div>
+        </span>
       </button>
     `).join("");
     list.querySelectorAll(".vault-item").forEach((el) => {
