@@ -351,6 +351,22 @@ const PlantVault = (() => {
     return bits.join(" · ");
   }
 
+  function normalizeImageUrl(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    if (/^https?:\/\//i.test(s)) return s;
+    if (/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(s)) return s;
+    return "";
+  }
+
+  function estimateVaultBytes(data) {
+    try {
+      return JSON.stringify(data || {}).length;
+    } catch {
+      return 0;
+    }
+  }
+
   function blank() {
     return {
       version: 1,
@@ -419,6 +435,7 @@ const PlantVault = (() => {
       traits: [],
       traitNote: "",
       generalNote: "",
+      imageUrl: "",
       specs: [],
       projectLogs: []
     };
@@ -429,6 +446,7 @@ const PlantVault = (() => {
     const next = { ...cur, ...patch };
     if (patch.traits !== undefined) next.traits = normalizeTraits(patch.traits);
     if (patch.specs !== undefined) next.specs = normalizeSpecs(patch.specs);
+    if (patch.imageUrl !== undefined) next.imageUrl = normalizeImageUrl(patch.imageUrl);
     if (!next.projectLogs) next.projectLogs = cur.projectLogs || [];
     data.overlays[name] = next;
     return save(data);
@@ -460,10 +478,12 @@ const PlantVault = (() => {
       createdAt: (data.customs[name] && data.customs[name].createdAt) || new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
+    const imageUrl = normalizeImageUrl(plant.imageUrl);
+    if (imageUrl) record.imageUrl = imageUrl;
     if (record.spread == null || Number.isNaN(record.spread)) delete record.spread;
     if (record.density == null || Number.isNaN(record.density)) delete record.density;
     data.customs[name] = record;
-    setOverlay(data, name, {
+    const overlayPatch = {
       favorite: !!plant.favorite,
       frequent: plant.frequent !== undefined ? !!plant.frequent : getOverlay(data, name).frequent,
       generalNote: plant.generalNote != null ? plant.generalNote : getOverlay(data, name).generalNote,
@@ -471,7 +491,9 @@ const PlantVault = (() => {
       traitNote: record.traitNote,
       specs: record.specs,
       projectLogs: plant.projectLogs || getOverlay(data, name).projectLogs
-    });
+    };
+    if (plant.imageUrl !== undefined) overlayPatch.imageUrl = imageUrl;
+    setOverlay(data, name, overlayPatch);
     return data;
   }
 
@@ -558,6 +580,11 @@ const PlantVault = (() => {
           p.note = [p.note, `【库备注】${p.generalNote}`].filter(Boolean).join("；");
         }
       }
+      if (ov && ov.imageUrl) {
+        p.imageUrl = normalizeImageUrl(ov.imageUrl);
+      } else if (p.source === "custom" && data.customs[name]?.imageUrl) {
+        p.imageUrl = normalizeImageUrl(data.customs[name].imageUrl);
+      }
       if (p.source === "custom" && Array.isArray(data.customs[name]?.traits) && !traitsLocked) {
         p.traits = normalizeTraits(data.customs[name].traits);
         p.traitsInferred = false;
@@ -639,6 +666,7 @@ const PlantVault = (() => {
     exportVault, importVault, stats, uid, normalizeTraits, traitLabels, inferTraits,
     specKindForCat, specLabelForKind, specPresetsForCat, normalizeSpecs, priceRangeText, specsSummary,
     normalizeCat, inferCategory, inferHabit, parseSpecBlob, defaultSpecPack,
-    applyDefaultSpecs, importTableRows, mergeSpecs
+    applyDefaultSpecs, importTableRows, mergeSpecs,
+    normalizeImageUrl, estimateVaultBytes
   };
 })();
